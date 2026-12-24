@@ -156,6 +156,7 @@ fn ensure_libjpeg(out_dir: &Path) -> PathBuf {
         .arg("-DENABLE_SHARED=0")
         .arg("-DWITH_TURBOJPEG=1")
         .arg("-DWITH_SIMD=1")
+        .arg("-DCMAKE_POLICY_VERSION_MINIMUM=3.5")
         .arg("-DCMAKE_BUILD_TYPE=Release")
         .current_dir(&build);
     run(&mut configure, "configure libjpeg-turbo");
