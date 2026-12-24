@@ -145,7 +145,7 @@ rs-fallback: bin/rs-fallback-linux-x86_64 bin/rs-fallback-linux-aarch64
 # rs-fallback/build.rs. Package audits do not see vendored C libraries, so
 # releases verify the versions in the binary explicitly.
 libraw_version ?= 0.22.3
-libjpeg_turbo_version ?= 2.1.5
+libjpeg_turbo_version ?= 3.2.2
 zlib_version ?= 1.3
 
 .PHONY: verify-libraw

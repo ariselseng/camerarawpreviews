@@ -53,12 +53,12 @@ authoritative record of the version that was built.
 
 ## libjpeg-turbo — IJG, BSD-3-Clause and Zlib (statically linked)
 
-- libjpeg-turbo 2.1.5 is built by `rs-fallback/build.rs` with SIMD enabled
+- libjpeg-turbo 3.2.2 is built by `rs-fallback/build.rs` with SIMD enabled
   (SSE/AVX on x86_64, NEON on aarch64) and statically linked for JPEG encoding
   in the LibRaw bridge.
 - Copyright (C) 2009-2026 D. R. Commander and libjpeg-turbo contributors.
-- Source: https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/2.1.5/libjpeg-turbo-2.1.5.tar.gz
-  SHA-256: `bc12bc9dce55300c6bf4342bc233bcc26bd38bf289eedf147360d731c668ddaf`
+- Source: https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz
+  SHA-256: `6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a`
 - Licence texts: `LICENSES/IJG.txt`, `LICENSES/libjpeg-turbo.txt`.
 - This software is based in part on the work of the Independent JPEG Group.
 

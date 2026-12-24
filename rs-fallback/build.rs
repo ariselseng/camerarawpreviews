@@ -10,9 +10,9 @@ const ZLIB_VERSION: &str = "1.3";
 const ZLIB_URL: &str = "https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz";
 const ZLIB_SHA256: &str = "ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e";
 
-const LIBJPEG_VERSION: &str = "2.1.5";
-const LIBJPEG_URL: &str = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/2.1.5/libjpeg-turbo-2.1.5.tar.gz";
-const LIBJPEG_SHA256: &str = "bc12bc9dce55300c6bf4342bc233bcc26bd38bf289eedf147360d731c668ddaf";
+const LIBJPEG_VERSION: &str = "3.2.2";
+const LIBJPEG_URL: &str = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz";
+const LIBJPEG_SHA256: &str = "6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a";
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -32,6 +32,7 @@ fn main() {
         .include(&libraw_src)
         .include(&zlib_src)
         .include(&libjpeg_src)
+        .include(libjpeg_src.join("src"))
         .flag_if_supported("-w")
         .compile("crp_libraw_bridge");
 
