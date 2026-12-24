@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-unit:
+    name: PHP unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download PHPUnit
+        run: |
+          mkdir -p build/tools
+          curl -fsSL https://phar.phpunit.de/phpunit-11.phar -o build/tools/phpunit.phar
+
+      - name: Build test image
+        run: docker build -t camerarawpreviews-test -f tests/Containerfile tests
+
+      - name: Run unit tests
+        run: |
+          docker run --rm \
+            -v "$PWD:/camerarawpreviews:ro" \
+            --workdir /camerarawpreviews \
+            camerarawpreviews-test \
+            php build/tools/phpunit.phar \
+              -c phpunit.xml \
+              --cache-directory /tmp/phpunit-cache \
+              --do-not-cache-result
+
+  rust:
+    name: Rust audit and check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rs-fallback
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rs-fallback -> target
+
+      - name: Install build dependencies
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ pkg-config libssl-dev
+
+      - name: Audit dependencies
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: rs-fallback
+
+      - name: Build and test
+        run: cargo test --locked
