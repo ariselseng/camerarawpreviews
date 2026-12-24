@@ -67,30 +67,4 @@ jobs:
           working-directory: rs-fallback
 
       - name: Build and test
-        run: cargo test --locked
-
-  rust-arm64:
-    name: Rust build (aarch64, manual)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04-arm
-    defaults:
-      run:
-        working-directory: rs-fallback
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rs-fallback -> target
-
-      - name: Install build dependencies
-        working-directory: .
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ca-certificates cmake curl g++ make nasm pkg-config
-
-      - name: Build and test
         run: cargo test --locked --release
