@@ -65,14 +65,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake g++ pkg-config libssl-dev
 
-      - name: Disable libjpeg-turbo SIMD for raw_preview_rs
+      - name: Prepare raw_preview_rs build shims
         working-directory: .
         run: |
-          mkdir -p "$RUNNER_TEMP/cmake-shim"
+          # 1. Disable libjpeg-turbo SIMD: raw_preview_rs' build.rs passes a
+          # macOS arm64 target flag even on Linux x86_64, making CMake select
+          # NEON sources that cannot compile here.
+          mkdir -p "$RUNNER_TEMP/cmake-shim" "$RUNNER_TEMP/libshim"
           real_cmake="$(command -v cmake)"
           printf '#!/bin/sh\nexec "%s" "$@" -DWITH_SIMD=0\n' "$real_cmake" > "$RUNNER_TEMP/cmake-shim/cmake"
           chmod +x "$RUNNER_TEMP/cmake-shim/cmake"
           echo "$RUNNER_TEMP/cmake-shim" >> "$GITHUB_PATH"
+
+          # 2. raw_preview_rs links with -lc++ (LLVM libc++), but our C++
+          # objects are built with g++/libstdc++. Mirror Dockerfile.build by
+          # exposing libstdc++.so.6 under the name libc++.so.
+          libstdcpp="$(g++ -print-file-name=libstdc++.so.6)"
+          ln -sf "$libstdcpp" "$RUNNER_TEMP/libshim/libc++.so"
+          echo "RUSTFLAGS=-L native=$RUNNER_TEMP/libshim" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$RUNNER_TEMP/libshim:${LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
       - name: Audit dependencies
         uses: rustsec/audit-check@v2.0.0
