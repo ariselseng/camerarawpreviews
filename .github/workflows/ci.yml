@@ -65,6 +65,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake g++ pkg-config libssl-dev
 
+      - name: Disable libjpeg-turbo SIMD for raw_preview_rs
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/cmake-shim"
+          real_cmake="$(command -v cmake)"
+          printf '#!/bin/sh\nexec "%s" "$@" -DWITH_SIMD=0\n' "$real_cmake" > "$RUNNER_TEMP/cmake-shim/cmake"
+          chmod +x "$RUNNER_TEMP/cmake-shim/cmake"
+          echo "$RUNNER_TEMP/cmake-shim" >> "$GITHUB_PATH"
+
       - name: Audit dependencies
         uses: rustsec/audit-check@v2.0.0
         with:
