@@ -136,18 +136,25 @@ class RawCliRenderer
      */
     public static function binaryPath(): ?string
     {
-        foreach (self::candidates() as $path) {
+        $bundled = self::bundledPath();
+        if (self::ensureExecutable($bundled)) {
+            return $bundled;
+        }
+
+        // Developer/testing override via environment variable. Never chmod it:
+        // only bundled binaries under app/bin may get their execute bit fixed.
+        $env = getenv('CRP_CLI_PATH');
+        if (is_string($env) && $env !== '') {
+            $path = trim($env);
             if (is_file($path) && is_executable($path)) {
                 return $path;
             }
         }
+
         return null;
     }
 
-    /**
-     * @return string[]
-     */
-    private static function candidates(): array
+    private static function bundledPath(): string
     {
         $raw = strtolower(trim((string)php_uname('m')));
         $arch = match ($raw) {
@@ -155,18 +162,25 @@ class RawCliRenderer
             'aarch64', 'arm64'  => 'aarch64',
             default             => $raw,
         };
-        $candidates = [];
+        return dirname(__DIR__, 3) . '/bin/rs-fallback-linux-' . $arch;
+    }
 
-        // 1. Bundled binary shipped with the app.
-        $appRoot = dirname(__DIR__, 3); // lib/Preview/Support → app root
-        $candidates[] = $appRoot . '/bin/rs-fallback-linux-' . $arch;
-
-        // 2. Developer/testing override via environment variable.
-        $env = getenv('CRP_CLI_PATH');
-        if (is_string($env) && $env !== '') {
-            $candidates[] = trim($env);
+    /**
+     * Return true when $path is executable, restoring the execute bit only for
+     * a regular bundled binary directly under <app-root>/bin.
+     */
+    public static function ensureExecutable(string $path): bool
+    {
+        if (!is_file($path)) {
+            return false;
         }
-
-        return $candidates;
+        if (is_executable($path)) {
+            return true;
+        }
+        if (dirname($path) !== dirname(__DIR__, 3) . '/bin' || !@chmod($path, 0755)) {
+            return false;
+        }
+        clearstatcache(true, $path);
+        return is_executable($path);
     }
 }

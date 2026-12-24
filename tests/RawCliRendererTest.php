@@ -66,6 +66,21 @@ class RawCliRendererTest extends TestCase
         $this->assertNull(RawCliRenderer::renderPreview('/no/such/file.kdc'));
     }
 
+    public function testEnsureExecutableRejectsPathsOutsideBundledBin(): void
+    {
+        $script = tempnam(sys_get_temp_dir(), 'crp_cli_');
+        $this->assertIsString($script);
+        file_put_contents($script, "#!/bin/sh\nexit 0\n");
+        chmod($script, 0644);
+
+        try {
+            $this->assertFalse(RawCliRenderer::ensureExecutable($script));
+            $this->assertFalse(is_executable($script));
+        } finally {
+            @unlink($script);
+        }
+    }
+
     // -------------------------------------------------------------------------
 
     private function hostArch(): string

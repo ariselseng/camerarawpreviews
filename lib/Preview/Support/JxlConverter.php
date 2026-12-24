@@ -162,12 +162,30 @@ class JxlConverter
         $env = getenv('CRP_CLI_PATH');
         if (is_string($env) && $env !== '') {
             $path = trim($env);
-        } else {
-            $appRoot = dirname(__DIR__, 3); // lib/Preview/Support → app root
-            $path = $appRoot . '/bin/rs-fallback-linux-' . self::hostArch();
+            return (is_file($path) && is_executable($path)) ? $path : null;
         }
 
-        return (is_file($path) && is_executable($path)) ? $path : null;
+        $path = dirname(__DIR__, 3) . '/bin/rs-fallback-linux-' . self::hostArch();
+        return self::ensureExecutable($path) ? $path : null;
+    }
+
+    /**
+     * Return true when $path is executable, restoring the execute bit only for
+     * a regular bundled binary directly under <app-root>/bin.
+     */
+    public static function ensureExecutable(string $path): bool
+    {
+        if (!is_file($path)) {
+            return false;
+        }
+        if (is_executable($path)) {
+            return true;
+        }
+        if (dirname($path) !== dirname(__DIR__, 3) . '/bin' || !@chmod($path, 0755)) {
+            return false;
+        }
+        clearstatcache(true, $path);
+        return is_executable($path);
     }
 
     /**
