@@ -9,13 +9,13 @@
 # libraw is statically linked in, so no distro libraw package is needed either.
 #
 # A native build (x86_64 on x86_64, aarch64 on aarch64) uses a plain build,
-# which runs on the host network — important because raw_preview_rs's build.rs
-# downloads zlib at compile time. A foreign-arch build needs QEMU binfmt on
-# Linux, or a native aarch64 host (e.g. a Raspberry Pi or an arm64 VM).
+# which runs on the host network — needed because build.rs downloads the pinned
+# LibRaw, zlib and libjpeg-turbo source tarballs. A foreign-arch build needs
+# QEMU binfmt on Linux, or a native aarch64 host (e.g. a Raspberry Pi or an
+# arm64 VM).
 #
 # Usage:  ./build.sh [x86_64|aarch64|all]   (default: all)
 # Env:    CONTAINER_RUNTIME=docker|podman   (default: docker if present, else podman)
-#         LIBRAW_VERSION=<version>          (default: the Dockerfile's 0.22.3)
 # Output: ../bin/rs-fallback-linux-x86_64
 #         ../bin/rs-fallback-linux-aarch64
 
@@ -33,11 +33,6 @@ if [[ -z "$RUNTIME" ]]; then
     exit 1
 fi
 ENGINE="$(basename "$RUNTIME")"
-
-BUILD_ARGS=()
-if [[ -n "${LIBRAW_VERSION:-}" ]]; then
-    BUILD_ARGS+=(--build-arg "LIBRAW_VERSION=${LIBRAW_VERSION}")
-fi
 
 case "$(uname -m)" in
     x86_64|amd64)  HOST_ARCH="x86_64" ;;
@@ -65,11 +60,12 @@ for ARCH in "${ARCHS[@]}"; do
 
     if [[ "$ARCH" == "$HOST_ARCH" ]]; then
         # Native build — plain build uses the host network, avoiding the
-        # buildx layer that has caused timeouts in raw_preview_rs's build.rs.
-        # Always pass --platform: without it, Buildah can reuse layers from a
-        # foreign-arch build of the same Dockerfile and tag the result with
-        # the native tag (observed: an arm64 binary in rs-fallback-linux-x86_64).
-        "$RUNTIME" build "${BUILD_ARGS[@]}" --platform "$PLATFORM" \
+        # buildx layer that has caused timeouts when downloading/build-time
+        # dependencies. Always pass --platform: without it, Buildah can reuse
+        # layers from a foreign-arch build of the same Dockerfile and tag the
+        # result with the native tag (observed: an arm64 binary in
+        # rs-fallback-linux-x86_64).
+        "$RUNTIME" build --platform "$PLATFORM" \
             -f Dockerfile.build -t "$IMAGE_TAG" .
         cid="$("$RUNTIME" create --platform "$PLATFORM" "$IMAGE_TAG")"
     else
@@ -85,10 +81,10 @@ for ARCH in "${ARCHS[@]}"; do
         fi
 
         if [[ "$ENGINE" == "podman" ]]; then
-            "$RUNTIME" build "${BUILD_ARGS[@]}" --platform "$PLATFORM" \
+            "$RUNTIME" build --platform "$PLATFORM" \
                 -f Dockerfile.build -t "$IMAGE_TAG" .
         else
-            "$RUNTIME" buildx build "${BUILD_ARGS[@]}" --platform "$PLATFORM" --load \
+            "$RUNTIME" buildx build --platform "$PLATFORM" --load \
                 -t "$IMAGE_TAG" -f Dockerfile.build .
         fi
         cid="$("$RUNTIME" create --platform "$PLATFORM" "$IMAGE_TAG")"

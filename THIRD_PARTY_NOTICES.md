@@ -16,14 +16,18 @@ The `rs-fallback` binary statically links LibRaw.
 - LibRaw is dual-licensed under LGPL-2.1 and CDDL-1.0. **This project uses the
   LGPL-2.1 option**, not the CDDL option. The full licence text is in
   `LICENSES/LGPL-2.1.txt`.
-- The LibRaw version is pinned in `rs-fallback/Dockerfile.build`; release
-  binaries currently use **0.22.3**. The corresponding unmodified source is
-  the upstream tag:
-  https://github.com/LibRaw/LibRaw/archive/refs/tags/0.22.3.tar.gz
-  SHA-256: `7edf96c5b70cff88980a02ab0fc8af125cb6a4a377985573c654439d9d02355c`
+- The LibRaw version is pinned in `rs-fallback/build.rs`; release binaries
+  currently use **0.22.3**. The corresponding upstream source is built from
+  the official tarball:
+  https://www.libraw.org/data/LibRaw-0.22.3.tar.gz
+  SHA-256: `789f3c33466210a1a0907f747a97c715d21bbf4af712f257fcbbd90111b227e4`
+- `rs-fallback/build.rs` also applies the upstream fix for CVE-2026-135167
+  (commit d270dbf557ff1f68757e1b93a84b91c3c1a13ce7, "Sony YCC decoder: mask
+  hufftable index") to `internal/losslessjpeg.h` and
+  `src/decompressors/losslessjpeg.cpp`.
 - LibRaw is statically linked, so LGPL-2.1 section 6 applies. The complete
-  source for the app and the build scripts (`rs-fallback/build.sh` and
-  `rs-fallback/Dockerfile.build`) are published at
+  source for the app and the build scripts (`rs-fallback/build.rs`,
+  `rs-fallback/build.sh` and `rs-fallback/Dockerfile.build`) are published at
   https://github.com/ariselseng/camerarawpreviews, so you can modify LibRaw
   and relink the binary.
 
@@ -35,39 +39,28 @@ source and build scripts needed to relink a modified LibRaw into the
 distribution. Contact the project at
 https://github.com/ariselseng/camerarawpreviews/issues.
 
-Older releases may pin another LibRaw version; substitute that tag in the URL
-above. `rs-fallback/Dockerfile.build` in the corresponding commit is the
+Older releases may pin another LibRaw version; substitute that version in the
+URL above. `rs-fallback/build.rs` in the corresponding commit is the
 authoritative record of the version that was built.
 
-## raw_preview_rs — GPL-3.0
+## zlib — Zlib licence (statically linked)
 
-- `rs-fallback` depends on `raw_preview_rs` 0.1.2, licensed GPL-3.0. The full
-  licence text is in `LICENSES/GPL-3.0.txt`.
-- Source: https://crates.io/crates/raw_preview_rs/0.1.2 (upstream repository:
-  https://github.com/mlgldl/raw_preview_rs).
-- The build applies a small patch to the crate before compiling it: it sets
-  `no_auto_bright = 0` in `libraw_wrapper.cpp`, and it changes the LibRaw
-  version in the crate's `build.rs` to the version pinned by this project.
-  The exact `sed` commands are in `rs-fallback/Dockerfile.build`, and the
-  complete corresponding source can be reconstructed from the upstream crate
-  plus those commands. The patched crate is not distributed separately.
-- GPL-3.0 and AGPL-3.0 are compatible; the combined binary is conveyed under
-  AGPL-3.0, with GPL-3.0 applying to the `raw_preview_rs` portion.
+- zlib 1.3 is built by `rs-fallback/build.rs` and statically linked into the
+  `rs-fallback` binary.
+- Source: https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz
+  SHA-256: `ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e`
+- Licence text: `LICENSES/Zlib.txt`.
 
-## Other statically linked native libraries
+## libjpeg-turbo — IJG, BSD-3-Clause and Zlib (statically linked)
 
-These permissively licensed libraries are also built into the `rs-fallback`
-binary by `raw_preview_rs`'s build script:
-
-| Component | Version | Licence | Licence text |
-| --- | --- | --- | --- |
-| zlib | 1.3 | Zlib | `LICENSES/Zlib.txt` |
-| libjpeg-turbo | 2.1.5 | IJG, BSD-3-Clause and Zlib | `LICENSES/IJG.txt`, `LICENSES/libjpeg-turbo.txt` |
-| TinyEXIF | 1.0.3 | BSD-2-Clause | `LICENSES/BSD-2-Clause.txt` |
-| tinyxml2 | 11.0.0 | Zlib | `LICENSES/tinyxml2.txt` |
-| stb_image | `master` (unpinned) | Public domain or MIT | `LICENSES/MIT.txt` |
-
-This software is based in part on the work of the Independent JPEG Group.
+- libjpeg-turbo 2.1.5 is built by `rs-fallback/build.rs` with SIMD enabled
+  (SSE/AVX on x86_64, NEON on aarch64) and statically linked for JPEG encoding
+  in the LibRaw bridge.
+- Copyright (C) 2009-2026 D. R. Commander and libjpeg-turbo contributors.
+- Source: https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/2.1.5/libjpeg-turbo-2.1.5.tar.gz
+  SHA-256: `bc12bc9dce55300c6bf4342bc233bcc26bd38bf289eedf147360d731c668ddaf`
+- Licence texts: `LICENSES/IJG.txt`, `LICENSES/libjpeg-turbo.txt`.
+- This software is based in part on the work of the Independent JPEG Group.
 
 ## Rust crates
 
@@ -81,7 +74,7 @@ dependencies:
 | `jpeg-encoder` | 0.7.1 | MIT |
 | `tempfile` | 3.27.0 | MIT OR Apache-2.0 |
 | `libc` | 0.2.186 | MIT OR Apache-2.0 |
-| `raw_preview_rs` | 0.1.2 | GPL-3.0 (see above) |
+| `cc` (build) | 1.2.63 | MIT OR Apache-2.0 |
 
 MIT and Apache-2.0 licence texts are in `LICENSES/MIT.txt` and
 `LICENSES/Apache-2.0.txt`. Copyright notices for the individual crates remain

@@ -3,6 +3,7 @@
 namespace OCA\CameraRawPreviews\Tests;
 
 use OCA\CameraRawPreviews\PreviewExtractor;
+use OCA\CameraRawPreviews\Preview\Support\JxlConverter;
 use OCA\CameraRawPreviews\Tests\Support\DngTiffBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -1168,6 +1169,27 @@ class JxlPreviewExtractorTest extends TestCase
         $marker = $this->marker();
         $this->assertNotNull($marker);
         $this->assertFileDoesNotExist($marker['path'], 'The temp file must be deleted on failure too');
+    }
+
+    public function testK8_nonExecutableOverrideIsNotChmodded(): void
+    {
+        $script = $this->copyFakeScript();
+        chmod($script, 0644);
+        $this->assertFalse(is_executable($script));
+        $this->installFakeConverter($script, 'success', $this->fakeJpeg(200, 150));
+        putenv('CRP_CLI_PATH=' . $script);
+
+        $jxl = $this->fixture(self::FIXTURE_JXL_CONTAINER);
+        $this->assertNull(JxlConverter::convert($jxl));
+        $this->assertFalse(is_executable($script), 'CRP_CLI_PATH must never be chmodded');
+    }
+
+    public function testK8_ensureExecutableRejectsPathsOutsideBundledBin(): void
+    {
+        $script = $this->copyFakeScript();
+        chmod($script, 0644);
+        $this->assertFalse(JxlConverter::ensureExecutable($script));
+        $this->assertFalse(is_executable($script));
     }
 
     public function testK8_converterPathWithSpaceIsPassedWithoutShell(): void

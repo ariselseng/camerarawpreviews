@@ -1,7 +1,8 @@
-//! CLI that turns a camera-RAW file into a JPEG preview using `raw_preview_rs`
-//! (a libraw-backed Rust crate). The Nextcloud "Camera RAW Previews" PHP app
-//! shells out to this binary only for files its pure-PHP pipeline cannot handle
-//! — i.e. RAWs with no extractable embedded JPEG and no decodable TIFF.
+//! CLI that turns a camera-RAW file into a JPEG preview using LibRaw (via the
+//! minimal local bridge in `libraw.rs`). The Nextcloud "Camera RAW Previews"
+//! PHP app shells out to this binary only for files its pure-PHP pipeline
+//! cannot handle — i.e. RAWs with no extractable embedded JPEG and no
+//! decodable TIFF.
 //!
 //! ## Usage
 //!   camerarawpreviews <input>
@@ -23,17 +24,19 @@
 //!   3  internal error — I/O, bad arguments, spawn failure, etc.
 //!
 //! ## Crash isolation
-//! raw_preview_rs 0.1.2's native code can segfault on some inputs, and routinely
-//! writes a perfectly good JPEG and *then* segfaults during teardown. To survive
-//! that, the actual decode runs in a short-lived child process: this same binary
-//! re-invoked as `__render <in> <out>`. The parent trusts the produced artifact
-//! (a valid JPEG with an SOI marker) regardless of how the child exited, and
-//! only reports failure when no usable JPEG was produced.
+//! LibRaw's native code can segfault on some inputs, and can crash during
+//! teardown after producing output. To survive that, the actual decode runs
+//! in a short-lived child process: this same binary re-invoked as
+//! `__render <in> <out>`. The parent trusts the produced artifact (a valid
+//! JPEG with an SOI marker) regardless of how the child exited, and only
+//! reports failure when no usable JPEG was produced.
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::os::unix::process::ExitStatusExt;
 use std::process::Command;
+
+mod libraw;
 
 /// Argv[1] marker that makes this binary act as the one-shot render worker.
 const RENDER_ARG: &str = "__render";
@@ -302,8 +305,8 @@ fn run_worker(input: Option<&String>, output: Option<&String>) -> i32 {
             return EXIT_INTERNAL;
         }
     };
-    match raw_preview_rs::process_any_image(input, output) {
-        Ok(_exif) => 0,
+    match libraw::render_raw_to_jpeg_file(input, output) {
+        Ok(()) => 0,
         Err(e) => {
             // The message goes to stderr; the parent surfaces it on failure.
             eprintln!("{e}");
@@ -367,16 +370,37 @@ fn render_in_child(input: &str) -> Result<Vec<u8>, RenderError> {
     let out = TempOut::new()?;
     let exe = std::env::current_exe()
         .map_err(|e| RenderError::Internal(format!("current_exe: {e}")))?;
+    let parent_pid = std::process::id();
 
     let mut command = Command::new(exe);
     command.arg(RENDER_ARG).arg(input).arg(out.path_str());
 
     #[cfg(unix)]
     {
-        // SAFETY: the closure only calls setrlimit(), which is safe after fork.
+        // SAFETY: the closure only calls setrlimit()/prctl()/getppid()/_exit(),
+        // which are safe after fork.
         unsafe {
-            command.pre_exec(|| {
+            command.pre_exec(move || {
                 limit_worker_resources();
+                #[cfg(target_os = "linux")]
+                {
+                    // Kill the worker if the CLI parent (which PHP may time out
+                    // and kill) disappears, instead of leaving it orphaned.
+                    let rc = libc::syscall(
+                        libc::SYS_prctl,
+                        1 as libc::c_long, // PR_SET_PDEATHSIG
+                        libc::SIGKILL as libc::c_long,
+                        0 as libc::c_long,
+                        0 as libc::c_long,
+                        0 as libc::c_long,
+                    );
+                    if rc != 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    if libc::getppid() != parent_pid as libc::pid_t {
+                        libc::_exit(1);
+                    }
+                }
                 Ok(())
             });
         }
@@ -386,12 +410,12 @@ fn render_in_child(input: &str) -> Result<Vec<u8>, RenderError> {
         .output()
         .map_err(|e| RenderError::Internal(format!("spawn worker: {e}")))?;
 
-    // Trust the artifact, not the exit code. raw_preview_rs/libraw routinely
-    // writes a perfectly good JPEG and then segfaults during teardown, so a
-    // crashed child can still have produced a usable preview. If the output is
-    // a real JPEG (SOI marker), return it regardless of how the child exited.
+    // Trust the artifact, not the exit code. LibRaw can produce a good JPEG and
+    // then crash during teardown, so a crashed child can still have produced a
+    // usable preview. Accept only a complete JPEG (SOI start + EOI end) so a
+    // crash mid-write cannot return a truncated file.
     if let Ok(jpeg) = out.read() {
-        if jpeg.starts_with(&[0xFF, 0xD8]) {
+        if is_complete_jpeg(&jpeg) {
             return Ok(jpeg);
         }
     }
@@ -427,9 +451,13 @@ fn render_in_child(input: &str) -> Result<Vec<u8>, RenderError> {
     }
 }
 
+fn is_complete_jpeg(bytes: &[u8]) -> bool {
+    bytes.len() >= 4 && bytes.starts_with(&[0xFF, 0xD8]) && bytes.ends_with(&[0xFF, 0xD9])
+}
+
 /// A temp file the render worker writes the JPEG into, then we read back.
-/// raw_preview_rs writes to a path rather than returning bytes, so we hand it a
-/// throwaway path and slurp the result. Unlinked on drop.
+/// The LibRaw bridge writes to a path rather than returning stdout bytes, so
+/// we hand it a throwaway path and slurp the result. Unlinked on drop.
 struct TempOut {
     file: tempfile::NamedTempFile,
 }
@@ -461,6 +489,14 @@ impl TempOut {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn complete_jpeg_checks_soi_and_eoi() {
+        assert!(is_complete_jpeg(&[0xFF, 0xD8, 0x00, 0xFF, 0xD9]));
+        assert!(!is_complete_jpeg(&[0xFF, 0xD8, 0x00]));
+        assert!(!is_complete_jpeg(&[0x00, 0xFF, 0xD9]));
+        assert!(!is_complete_jpeg(&[0xFF, 0xD8, 0xFF, 0xD8]));
+    }
 
     #[test]
     fn decode_dimensions_accepts_reasonable_images() {

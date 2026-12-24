@@ -51,21 +51,26 @@ binfmt (`qemu-user-static`) or an aarch64 host. `make appstore` ships every
 $ make appstore rs_fallback_archs="x86_64 aarch64"
 ```
 
+`rs-fallback/build.rs` downloads and checksum-verifies the pinned LibRaw, zlib
+and libjpeg-turbo tarballs before building them. The build tools needed inside
+the build container (or on a host building directly) are `curl`, `tar`,
+`sha256sum`, `sh`, `make`, `g++`, `pkg-config`, `cmake`, and `nasm` on x86_64.
+
 ## Development
 
 Dependency and release checks:
 
 - `make audit` runs `cargo audit` and `composer audit`.
 - `make verify-libraw` asserts that the built binaries contain the expected
-  LibRaw release; `make appstore` runs it before packaging.
+  LibRaw and libjpeg-turbo releases; `make appstore` runs it before packaging.
 
-The bundled binary also statically links C libraries that are not listed in
-`Cargo.lock` or `composer.lock` (LibRaw, zlib, libjpeg-turbo, TinyEXIF,
-tinyxml2, stb_image). Package audits cannot see them, so check their upstream
-releases before a release; versions and licences are in
-`THIRD_PARTY_NOTICES.md`. The build downloads them without checksum
-verification, and `stb_image` is fetched from `master` rather than a pinned
-commit.
+The bundled binary also statically links LibRaw, zlib and libjpeg-turbo,
+which are not listed in `Cargo.lock` or `composer.lock`. Package audits cannot
+see them, so check their upstream releases before a release; versions,
+checksums and licences are in `THIRD_PARTY_NOTICES.md`. `rs-fallback/build.rs`
+downloads all three from pinned URLs and verifies their SHA-256 checksums
+before building. libjpeg-turbo is built with SIMD enabled (SSE/AVX on x86_64,
+NEON on aarch64).
 
 ## Troubleshooting
 
@@ -83,6 +88,6 @@ The app is licensed under the GNU Affero General Public License, version 3 or
 later; see `COPYING`.
 
 The bundled `rs-fallback` binary includes third-party components under their
-own licences, including LibRaw (LGPL-2.1) and `raw_preview_rs` (GPL-3.0). See
+own licences, including LibRaw (LGPL-2.1), zlib and libjpeg-turbo. See
 `THIRD_PARTY_NOTICES.md` and `LICENSES/` for details, source links and the
 written offer for the LibRaw source.
