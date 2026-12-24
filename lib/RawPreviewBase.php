@@ -4,6 +4,7 @@ namespace OCA\CameraRawPreviews;
 
 
 use Exception;
+use OCA\CameraRawPreviews\Preview\Support\VipsTiffRenderer;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\NotFoundException;
@@ -128,7 +129,11 @@ class RawPreviewBase
         }
 
         // Encrypted or non-local storage: copy the contents to a temp file.
-        $absPath = Server::get(ITempManager::class)->getTemporaryFile();
+        // Preserve a simple filename extension so extension-gated renderers
+        // (e.g. the out-of-process vips TIFF path) still recognise the file.
+        $extension = strtolower((string)pathinfo($file->getName(), PATHINFO_EXTENSION));
+        $postFix = preg_match('/^[a-z0-9]{1,10}$/', $extension) === 1 ? '.' . $extension : '';
+        $absPath = Server::get(ITempManager::class)->getTemporaryFile($postFix);
         if ($absPath === false) {
             throw new Exception('Unable to create a temporary file');
         }
@@ -154,7 +159,8 @@ class RawPreviewBase
      */
     protected function isTiffCompatible(): bool
     {
-        return extension_loaded('imagick') && count(\Imagick::queryformats('TIFF')) > 0;
+        return (extension_loaded('imagick') && count(\Imagick::queryFormats('TIFF')) > 0)
+            || VipsTiffRenderer::isAvailable();
     }
 
     /**

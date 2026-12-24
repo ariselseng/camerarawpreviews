@@ -13,14 +13,18 @@ The app tries several strategies in order, stopping at the first that succeeds:
 2. **Embedded JPEG XL** — some DNG/ProRAW files store a larger preview as JPEG XL. It is used only when it is larger than the best embedded JPEG, and is converted to JPEG with the bundled fallback binary.
 3. **MRW** — Minolta RAW files get their own dedicated extractor.
 4. **InDesign** — Adobe InDesign documents embed a page preview in XMP.
-5. **Imagick TIFF** — for TIFF-based files with no embedded JPEG (e.g. plain TIFFs, some DNGs), ImageMagick is used if available.
+5. **TIFF render** — for TIFF-based files with no embedded JPEG (e.g. plain TIFFs, some DNGs), plain `.tif`/`.tiff` files are tried with `vipsthumbnail` (libvips) first when installed; otherwise ImageMagick (Imagick) is used if available. The vips render runs in a separate process, so a decoder crash cannot take down PHP-FPM.
 6. **rs-fallback** — a bundled native binary (built with [libraw](https://www.libraw.org/)) develops the RAW data directly. This is the last resort for files that have no extractable preview.
 
 ## Requirements
 
 - The **gd** PHP module (required by Nextcloud itself).
 - The bundled **rs-fallback** binary must be present and executable for JPEG XL preview conversion. Without it, files that only have a larger JPEG XL preview fall back to their embedded JPEG.
-- The **imagick** PHP module is optional. It is only needed for TIFF-based files with no embedded JPEG preview.
+- The **imagick** PHP module or libvips' **vipsthumbnail** command (e.g. the
+  `libvips-tools` package on Debian/Ubuntu) is optional. It is only needed for
+  TIFF-based files with no embedded JPEG preview. When both are available,
+  `vipsthumbnail` is preferred for plain `.tif`/`.tiff` files because it runs
+  out of process.
 - A reasonably high **memory_limit** in PHP (e.g. 512M or more for large RAW files).
 
 ## Installation

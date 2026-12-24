@@ -3,15 +3,19 @@
 namespace OCA\CameraRawPreviews\Preview;
 
 use OCA\CameraRawPreviews\Preview\Support\FileReader;
+use OCA\CameraRawPreviews\Preview\Support\VipsTiffRenderer;
 
 /**
  * Renders TIFF-based files that carry no extractable embedded JPEG.
  *
  * This is the fallback for plain TIFFs and TIFF-based RAWs whose only image
  * data is non-JPEG (e.g. Hasselblad 3FR, which stores lossless SOF3 data GD
- * cannot decode). It is the one extractor that needs Imagick; if Imagick or
- * its TIFF delegate is unavailable, {@see supports()} returns false and the
- * file is reported as having no preview.
+ * cannot decode). Plain .tif/.tiff files are first given to an out-of-process
+ * vipsthumbnail render (if available), which keeps ImageMagick crashes on
+ * troublesome TIFFs (e.g. IPTC blocks) away from PHP-FPM. Everything else,
+ * and TIFFs after a failed vips render, uses Imagick; if Imagick or its TIFF
+ * delegate is unavailable, {@see supports()} only accepts files vips can
+ * handle.
  */
 class TiffImagickExtractor implements FormatExtractor
 {
@@ -21,6 +25,10 @@ class TiffImagickExtractor implements FormatExtractor
      * constant so the two stay in lock-step.
      */
     public const METHOD_NAME = 'Imagick TIFF render';
+    /** Method label when the out-of-process vips renderer produced the JPEG. */
+    public const VIPS_METHOD_NAME = 'vips TIFF render';
+
+    private bool $usedVips = false;
 
     /**
      * Bounds for rendering an untrusted TIFF. ImageMagick is the only native
@@ -40,12 +48,15 @@ class TiffImagickExtractor implements FormatExtractor
         if ($magic !== 'II' && $magic !== 'MM') {
             return false;
         }
-        return extension_loaded('imagick') && count(\Imagick::queryFormats('TIFF')) > 0;
+        if (self::imagickAvailable()) {
+            return true;
+        }
+        return VipsTiffRenderer::isPlainTiffPath($reader->path()) && VipsTiffRenderer::isAvailable();
     }
 
     public function name(): string
     {
-        return self::METHOD_NAME;
+        return $this->usedVips ? self::VIPS_METHOD_NAME : self::METHOD_NAME;
     }
 
     /**
@@ -59,6 +70,21 @@ class TiffImagickExtractor implements FormatExtractor
 
     public function extract(FileReader $reader): ?string
     {
+        $this->usedVips = false;
+
+        // Plain TIFFs go through an out-of-process renderer first so a
+        // decoder crash cannot take down the PHP-FPM worker. NEF/DNG/NRW/etc.
+        // are untouched, and vips failure falls back to Imagick as before.
+        $vips = VipsTiffRenderer::render($reader->path());
+        if ($vips !== null) {
+            $this->usedVips = true;
+            return $vips;
+        }
+
+        if (!self::imagickAvailable()) {
+            return null;
+        }
+
         $previousLimits = $this->applyResourceLimits();
         $imagick = null;
 
@@ -101,6 +127,14 @@ class TiffImagickExtractor implements FormatExtractor
             }
             $this->restoreResourceLimits($previousLimits);
         }
+    }
+
+    /**
+     * Whether Imagick is loaded and has a TIFF delegate.
+     */
+    private static function imagickAvailable(): bool
+    {
+        return extension_loaded('imagick') && count(\Imagick::queryFormats('TIFF')) > 0;
     }
 
     /**

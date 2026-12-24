@@ -12,6 +12,7 @@ use OCA\CameraRawPreviews\Preview\Support\JpegOrienter;
 use OCA\CameraRawPreviews\Preview\Support\JxlConverter;
 use OCA\CameraRawPreviews\Preview\Support\OrientationReader;
 use OCA\CameraRawPreviews\Preview\Support\RawCliRenderer;
+use OCA\CameraRawPreviews\Preview\Support\VipsTiffRenderer;
 use OCA\CameraRawPreviews\Preview\TiffImagickExtractor;
 
 // Allow standalone use (e.g. the extract-preview CLI) without an autoloader.
@@ -33,6 +34,9 @@ if (!class_exists(JxlConverter::class, false)) {
 }
 if (!class_exists(RawCliRenderer::class, false)) {
     require_once __DIR__ . '/Preview/Support/RawCliRenderer.php';
+}
+if (!class_exists(VipsTiffRenderer::class, false)) {
+    require_once __DIR__ . '/Preview/Support/VipsTiffRenderer.php';
 }
 if (!interface_exists(FormatExtractor::class, false)) {
     require_once __DIR__ . '/Preview/FormatExtractor.php';
@@ -60,10 +64,11 @@ if (!class_exists(TiffImagickExtractor::class, false)) {
  * in priority order, returning the first non-null result. Adding a new format
  * is a matter of writing a FormatExtractor and listing it in {@see extractors()}.
  *
- * The pure-PHP extractors need no external tools. Two optional helpers may be
- * invoked: Imagick for the TIFF fallback, and the bundled camerarawpreviews
- * binary to convert an embedded JPEG XL preview. Both are optional; without
- * them the corresponding strategy is simply skipped.
+ * The pure-PHP extractors need no external tools. Optional helpers may be
+ * invoked: `vipsthumbnail` and/or Imagick for the TIFF fallback, and the
+ * bundled camerarawpreviews binary to convert an embedded JPEG XL preview.
+ * All are optional; without them the corresponding strategy is simply
+ * skipped.
  */
 class PreviewExtractor
 {

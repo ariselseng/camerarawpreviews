@@ -15,6 +15,7 @@
             <file>tests/FileReaderTest.php</file>
             <file>tests/JpegValidatorTest.php</file>
             <file>tests/TiffImagickExtractorTest.php</file>
+            <file>tests/VipsTiffRendererTest.php</file>
             <file>tests/JxlPreviewExtractorTest.php</file>
             <file>tests/OrientationReaderTest.php</file>
             <file>tests/JpegOrienterTest.php</file>
