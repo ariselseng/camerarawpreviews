@@ -62,11 +62,16 @@ extern "C" int crp_libraw_develop(const char* input_path,
     raw->params.use_camera_matrix = 1;
     raw->params.half_size = 1;
 
-    raw->rawparams.options = 0;
-    raw->rawparams.options |= 0x2000;
-    raw->rawparams.options |= 0x8000;
-    raw->rawparams.options |= 0x10000;
-    raw->rawparams.options |= 0x40000;
+    // Keep LibRaw's defaults (including CONVERTFLOAT_TO_INT for float DNGs)
+    // and preserve the options the old wrapper actually enabled, named per
+    // LibRaw 0.22.3 instead of the old shifted numeric constants.
+    raw->rawparams.options |= LIBRAW_RAWOPTIONS_CONVERTFLOAT_TO_INT;
+    raw->rawparams.options |= LIBRAW_RAWOPTIONS_DNG_STAGE3;
+    raw->rawparams.options |= LIBRAW_RAWOPTIONS_DNG_DISABLEWBADJUST;
+    raw->rawparams.options |= LIBRAW_RAWOPTIONS_PROVIDE_NONSTANDARD_WB;
+    raw->rawparams.options |= LIBRAW_RAWOPTIONS_CHECK_THUMBNAILS_KNOWN_VENDORS;
+    // Stay below the worker's 2 GiB address-space limit and fail cleanly.
+    raw->rawparams.max_raw_memory_mb = 1024;
 
     int ret = libraw_open_file(raw, input_path);
     if (ret != LIBRAW_SUCCESS) {

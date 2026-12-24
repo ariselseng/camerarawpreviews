@@ -178,7 +178,8 @@ pub fn render_raw_to_jpeg_file(input_path: &str, output_path: &str) -> Result<()
 
 #[cfg(test)]
 mod tests {
-    use super::is_supported_raw_path;
+    use super::{is_supported_raw_path, render_raw_to_jpeg_file};
+    use std::path::Path;
 
     #[test]
     fn accepts_known_raw_extensions_case_insensitively() {
@@ -194,5 +195,33 @@ mod tests {
         assert!(!is_supported_raw_path("photo.jpg"));
         assert!(!is_supported_raw_path("scan.tiff"));
         assert!(!is_supported_raw_path("no-extension"));
+    }
+
+    #[test]
+    fn renders_kdc_fixture_to_complete_jpeg() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/RAW_KODAK_DC50.KDC");
+        if !fixture.is_file() {
+            eprintln!(
+                "skipping KDC render test: fixture not found at {}",
+                fixture.display()
+            );
+            return;
+        }
+
+        let out = tempfile::Builder::new()
+            .suffix(".jpg")
+            .tempfile()
+            .expect("create temp output");
+        let out_path = out.path().to_str().expect("utf-8 temp path");
+        render_raw_to_jpeg_file(fixture.to_str().expect("utf-8 fixture path"), out_path)
+            .expect("KDC fixture should render");
+
+        let bytes = std::fs::read(out.path()).expect("read rendered JPEG");
+        assert!(bytes.len() > 10_000, "unexpectedly small KDC preview");
+        assert!(
+            crate::is_complete_jpeg(&bytes),
+            "rendered KDC preview must be a complete JPEG"
+        );
     }
 }

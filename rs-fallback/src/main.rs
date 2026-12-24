@@ -370,16 +370,37 @@ fn render_in_child(input: &str) -> Result<Vec<u8>, RenderError> {
     let out = TempOut::new()?;
     let exe = std::env::current_exe()
         .map_err(|e| RenderError::Internal(format!("current_exe: {e}")))?;
+    let parent_pid = std::process::id();
 
     let mut command = Command::new(exe);
     command.arg(RENDER_ARG).arg(input).arg(out.path_str());
 
     #[cfg(unix)]
     {
-        // SAFETY: the closure only calls setrlimit(), which is safe after fork.
+        // SAFETY: the closure only calls setrlimit()/prctl()/getppid()/_exit(),
+        // which are safe after fork.
         unsafe {
-            command.pre_exec(|| {
+            command.pre_exec(move || {
                 limit_worker_resources();
+                #[cfg(target_os = "linux")]
+                {
+                    // Kill the worker if the CLI parent (which PHP may time out
+                    // and kill) disappears, instead of leaving it orphaned.
+                    let rc = libc::syscall(
+                        libc::SYS_prctl,
+                        1 as libc::c_long, // PR_SET_PDEATHSIG
+                        libc::SIGKILL as libc::c_long,
+                        0 as libc::c_long,
+                        0 as libc::c_long,
+                        0 as libc::c_long,
+                    );
+                    if rc != 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    if libc::getppid() != parent_pid as libc::pid_t {
+                        libc::_exit(1);
+                    }
+                }
                 Ok(())
             });
         }

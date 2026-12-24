@@ -17,10 +17,14 @@ The `rs-fallback` binary statically links LibRaw.
   LGPL-2.1 option**, not the CDDL option. The full licence text is in
   `LICENSES/LGPL-2.1.txt`.
 - The LibRaw version is pinned in `rs-fallback/build.rs`; release binaries
-  currently use **0.22.3**. The corresponding unmodified source is built
-  from the official upstream tarball:
+  currently use **0.22.3**. The corresponding upstream source is built from
+  the official tarball:
   https://www.libraw.org/data/LibRaw-0.22.3.tar.gz
   SHA-256: `789f3c33466210a1a0907f747a97c715d21bbf4af712f257fcbbd90111b227e4`
+- `rs-fallback/build.rs` also applies the upstream fix for CVE-2026-135167
+  (commit d270dbf557ff1f68757e1b93a84b91c3c1a13ce7, "Sony YCC decoder: mask
+  hufftable index") to `internal/losslessjpeg.h` and
+  `src/decompressors/losslessjpeg.cpp`.
 - LibRaw is statically linked, so LGPL-2.1 section 6 applies. The complete
   source for the app and the build scripts (`rs-fallback/build.rs`,
   `rs-fallback/build.sh` and `rs-fallback/Dockerfile.build`) are published at
@@ -43,7 +47,7 @@ authoritative record of the version that was built.
 
 - zlib 1.3 is built by `rs-fallback/build.rs` and statically linked into the
   `rs-fallback` binary.
-- Source: https://zlib.net/fossils/zlib-1.3.tar.gz
+- Source: https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz
   SHA-256: `ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e`
 - Licence text: `LICENSES/Zlib.txt`.
 

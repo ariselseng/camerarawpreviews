@@ -7,7 +7,7 @@ const LIBRAW_URL: &str = "https://www.libraw.org/data/LibRaw-0.22.3.tar.gz";
 const LIBRAW_SHA256: &str = "789f3c33466210a1a0907f747a97c715d21bbf4af712f257fcbbd90111b227e4";
 
 const ZLIB_VERSION: &str = "1.3";
-const ZLIB_URL: &str = "https://zlib.net/fossils/zlib-1.3.tar.gz";
+const ZLIB_URL: &str = "https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz";
 const ZLIB_SHA256: &str = "ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e";
 
 const LIBJPEG_VERSION: &str = "2.1.5";
@@ -78,7 +78,8 @@ fn ensure_zlib(out_dir: &Path) -> PathBuf {
 fn ensure_libraw(out_dir: &Path, zlib_src: &Path) -> PathBuf {
     let src = out_dir.join(format!("LibRaw-{LIBRAW_VERSION}"));
     let lib = src.join("lib").join("libraw.a");
-    if lib.exists() {
+    let patch_marker = src.join(".crp-patched-cve-2026-135167");
+    if lib.exists() && patch_marker.exists() {
         return src;
     }
 
@@ -93,6 +94,8 @@ fn ensure_libraw(out_dir: &Path, zlib_src: &Path) -> PathBuf {
     if !src.join("configure").exists() {
         panic!("LibRaw source is missing configure script");
     }
+
+    apply_libraw_patches(&src);
 
     let zlib_include = zlib_src.to_str().expect("non-UTF8 zlib path");
     let mut configure = Command::new("./configure");
@@ -125,7 +128,52 @@ fn ensure_libraw(out_dir: &Path, zlib_src: &Path) -> PathBuf {
     }
     std::fs::copy(&built, &lib)
         .unwrap_or_else(|e| panic!("failed to copy LibRaw static library: {e}"));
+    std::fs::write(&patch_marker, b"d270dbf557ff1f68757e1b93a84b91c3c1a13ce7\n")
+        .unwrap_or_else(|e| panic!("failed to write LibRaw patch marker: {e}"));
     src
+}
+
+/// Apply LibRaw commit d270dbf (CVE-2026-135167): mask the Huffman table
+/// index in the Sony YCC/lossless-JPEG decoder.
+fn apply_libraw_patches(src: &Path) {
+    let header = src.join("internal").join("losslessjpeg.h");
+    patch_file(
+        &header,
+        "\tuint32_t nbits;\n    std::vector<uint32_t> hufftable;",
+        "\tuint32_t nbits;\n\tuint32_t mask;\n    std::vector<uint32_t> hufftable;",
+        "HuffTable mask field",
+    );
+    patch_file(
+        &header,
+        "uint32_t huffdata = hufftable[code];",
+        "uint32_t huffdata = hufftable[code & mask];",
+        "HuffTable masked lookup",
+    );
+
+    let decoder = src.join("src").join("decompressors").join("losslessjpeg.cpp");
+    patch_file(
+        &decoder,
+        "\thufftable.resize( size_t(1ULL << nbits));",
+        "\tmask = (1U << nbits)-1;\n\thufftable.resize( size_t(1ULL << nbits));",
+        "HuffTable mask initialization",
+    );
+}
+
+fn patch_file(path: &Path, from: &str, to: &str, what: &str) {
+    let text = std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("failed to read {} for {what}: {e}", path.display()));
+    if text.contains(to) {
+        return; // already patched
+    }
+    if !text.contains(from) {
+        panic!(
+            "LibRaw patch {what} failed: expected snippet not found in {}",
+            path.display()
+        );
+    }
+    let updated = text.replacen(from, to, 1);
+    std::fs::write(path, updated)
+        .unwrap_or_else(|e| panic!("failed to write patched {}: {e}", path.display()));
 }
 
 fn ensure_libjpeg(out_dir: &Path) -> PathBuf {
