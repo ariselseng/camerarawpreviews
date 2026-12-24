@@ -41,6 +41,10 @@ jobs:
   rust:
     name: Rust audit and check
     runs-on: ubuntu-latest
+    env:
+      # CMake 4 on GitHub runners still builds raw_preview_rs' older vendored
+      # C projects (libjpeg-turbo) when they declare minimum < 3.5.
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     defaults:
       run:
         working-directory: rs-fallback
