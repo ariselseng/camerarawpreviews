@@ -17,7 +17,7 @@ jobs:
     name: PHP unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download PHPUnit
         run: |
@@ -45,7 +45,7 @@ jobs:
       run:
         working-directory: rs-fallback
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
