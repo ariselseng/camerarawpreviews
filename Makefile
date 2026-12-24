@@ -141,12 +141,12 @@ rs_fallback_bins := $(addprefix bin/rs-fallback-linux-,$(rs_fallback_archs))
 .PHONY: rs-fallback
 rs-fallback: bin/rs-fallback-linux-x86_64 bin/rs-fallback-linux-aarch64
 
-# Version of the statically linked LibRaw. Keep in sync with LIBRAW_VERSION
-# in rs-fallback/Dockerfile.build. Package audits do not see vendored C
-# libraries, so releases verify the version in the binary explicitly.
+# Versions of the statically linked C libraries. Keep in sync with
+# rs-fallback/build.rs. Package audits do not see vendored C libraries, so
+# releases verify the versions in the binary explicitly.
 libraw_version ?= 0.22.3
-# Hand the same value to rs-fallback/build.sh and its container build.
-export LIBRAW_VERSION := $(libraw_version)
+libjpeg_turbo_version ?= 2.1.5
+zlib_version ?= 1.3
 
 .PHONY: verify-libraw
 verify-libraw: $(rs_fallback_bins)
@@ -155,7 +155,11 @@ verify-libraw: $(rs_fallback_bins)
 		printf '%s: ' "$$bin"; \
 		strings "$$bin" | grep -q "$(libraw_version)-Release" \
 			|| { echo "LibRaw $(libraw_version) not found"; exit 1; }; \
-		echo "LibRaw $(libraw_version)"; \
+		strings "$$bin" | grep -q "libjpeg-turbo version $(libjpeg_turbo_version) " \
+			|| { echo "libjpeg-turbo $(libjpeg_turbo_version) not found"; exit 1; }; \
+		strings "$$bin" | grep -q "inflate $(zlib_version) Copyright" \
+			|| { echo "zlib $(zlib_version) not found"; exit 1; }; \
+		echo "LibRaw $(libraw_version), libjpeg-turbo $(libjpeg_turbo_version), zlib $(zlib_version)"; \
 	done
 
 # Builds the source package for the app store, ignores php and js tests

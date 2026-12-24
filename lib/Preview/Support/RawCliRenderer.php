@@ -4,7 +4,7 @@ namespace OCA\CameraRawPreviews\Preview\Support;
 
 /**
  * Runs the `camerarawpreviews` CLI — a native binary that renders a JPEG
- * preview from a true RAW using libraw (via the Rust raw_preview_rs crate).
+ * preview from a true RAW using LibRaw via the bundled Rust CLI.
  * It is the last-resort fallback used only when the pure-PHP pipeline
  * (embedded JPEG / MRW / InDesign / Imagick TIFF) could not produce anything.
  *
