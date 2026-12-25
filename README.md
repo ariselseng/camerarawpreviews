@@ -61,10 +61,12 @@ the build container (or on a host building directly) are `curl`, `tar`,
 Binaries are built on GitHub (`rs-fallback build`). To publish a release locally:
 
 1. Bump `<version>` in `appinfo/info.xml`, commit and push to `master`.
-2. Wait for CI, then run:
+2. Put the App Store token in `~/.nextcloud/certificates/appstore-token` (or
+   export `APPSTORE_TOKEN`, which takes precedence), then run:
 
 ```shell
-$ export APPSTORE_TOKEN=...  # https://apps.nextcloud.com/account/token
+$ install -m 600 /dev/null ~/.nextcloud/certificates/appstore-token
+$ echo 'YOUR_TOKEN' > ~/.nextcloud/certificates/appstore-token   # https://apps.nextcloud.com/account/token
 $ scripts/publish-release.sh
 ```
 

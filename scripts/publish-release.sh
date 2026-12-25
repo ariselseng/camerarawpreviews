@@ -48,7 +48,8 @@ Options:
   -h, --help           Show this help
 
 Environment:
-  APPSTORE_TOKEN       Nextcloud App Store API token, required unless --dry-run.
+  APPSTORE_TOKEN       Nextcloud App Store API token. If unset, the script
+                       reads it from ~/.nextcloud/certificates/appstore-token.
                        Create one at https://apps.nextcloud.com/account/token
 
 Requirements: gh (authenticated), git, make, openssl, jq, curl, and
@@ -175,8 +176,15 @@ head=$(git rev-parse HEAD)
 if [ ! -f "$cert_dir/${app_id}.key" ] || [ ! -f "$cert_dir/${app_id}.crt" ]; then
   die "missing signing key/certificate in $cert_dir"
 fi
+token_file="$cert_dir/appstore-token"
+if [ -z "${APPSTORE_TOKEN:-}" ] && [ -f "$token_file" ]; then
+  if [ "$(stat -c %a "$token_file")" != "600" ]; then
+    echo "warning: $token_file is readable by others; run: chmod 600 $token_file" >&2
+  fi
+  APPSTORE_TOKEN=$(awk 'NF { print $1; exit }' "$token_file")
+fi
 if [ "$dry_run" = 0 ] && [ -z "${APPSTORE_TOKEN:-}" ]; then
-  die "APPSTORE_TOKEN is not set (create one at https://apps.nextcloud.com/account/token)"
+  die "APPSTORE_TOKEN is not set and $token_file does not exist (create one at https://apps.nextcloud.com/account/token)"
 fi
 
 if [ -n "$bump_part" ]; then
