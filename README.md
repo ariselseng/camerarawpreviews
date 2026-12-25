@@ -68,6 +68,11 @@ $ export APPSTORE_TOKEN=...  # https://apps.nextcloud.com/account/token
 $ scripts/publish-release.sh
 ```
 
+Or let the script do steps 1–2 for you: `scripts/publish-release.sh --bump`
+proposes the next patch version (`--bump minor` or `--bump major` for larger
+bumps), asks for confirmation, bumps `appinfo/info.xml`, commits and pushes it,
+waits for CI, and continues with the release.
+
 The script checks that `master` is pushed and CI is green, builds both
 architectures on GitHub Actions, downloads the binaries, builds and signs the
 package locally with `~/.nextcloud/certificates`, creates the `v<version>` tag

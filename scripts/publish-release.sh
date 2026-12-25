@@ -17,6 +17,7 @@ dry_run=0
 nightly=false
 notes_file=""
 title=""
+bump_part=""
 
 usage() {
   cat <<'EOF'
@@ -33,6 +34,10 @@ Publishes the version in appinfo/info.xml from master:
   5. publishes the GitHub release asset to the Nextcloud App Store
 
 Options:
+  --bump [PART]        Propose the next version (PART is patch, minor or major;
+                       default patch), ask for confirmation, bump
+                       appinfo/info.xml, commit and push it, wait for CI, then
+                       continue with the release
   --dry-run            Stop after building and signing the package locally;
                        do not create tag, GitHub release or App Store release
   --nightly            Mark the GitHub release as pre-release and the App
@@ -56,8 +61,74 @@ die() {
   exit 1
 }
 
+bump_version() {
+  local current=$1 part=$2 major minor patch
+  if [[ ! "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+    die "cannot bump non-semver version: $current"
+  fi
+  major=${BASH_REMATCH[1]}
+  minor=${BASH_REMATCH[2]}
+  patch=${BASH_REMATCH[3]}
+  case "$part" in
+    patch) patch=$((patch + 1)) ;;
+    minor) minor=$((minor + 1)); patch=0 ;;
+    major) major=$((major + 1)); minor=0; patch=0 ;;
+  esac
+  printf '%s.%s.%s\n' "$major" "$minor" "$patch"
+}
+
+check_unused_tag() {
+  local tag=$1
+  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null 2>&1 \
+    || [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+    die "tag $tag already exists"
+  fi
+  if gh release view "$tag" >/dev/null 2>&1; then
+    die "GitHub release $tag already exists"
+  fi
+}
+
+wait_for_ci() {
+  local sha=$1 run_json run_id status conclusion url i
+  echo "==> Waiting for CI for ${sha:0:7}"
+  for i in $(seq 1 180); do
+    run_json=$(gh run list --workflow "$ci_workflow" --event push --branch master \
+      --commit "$sha" --limit 1 --json databaseId,status,conclusion,url)
+    run_id=$(jq -r '.[0].databaseId // empty' <<<"$run_json")
+    if [ -n "$run_id" ]; then
+      status=$(jq -r '.[0].status' <<<"$run_json")
+      conclusion=$(jq -r '.[0].conclusion // empty' <<<"$run_json")
+      if [ "$status" = "completed" ]; then
+        if [ "$conclusion" = "success" ]; then
+          echo "    CI passed (run $run_id)"
+          return 0
+        fi
+        url=$(jq -r '.[0].url // empty' <<<"$run_json")
+        die "CI failed for ${sha:0:7}${url:+: $url}"
+      fi
+      echo "    waiting for CI run $run_id ($status)..."
+    elif [ "$i" -gt 6 ]; then
+      die "no CI run found for ${sha:0:7}"
+    fi
+    sleep 10
+  done
+  die "timed out waiting for CI for ${sha:0:7}"
+}
+
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --bump)
+      if [ "$#" -ge 2 ] && [[ "$2" =~ ^(patch|minor|major)$ ]]; then
+        bump_part="$2"
+        shift
+      else
+        bump_part="patch"
+      fi
+      ;;
+    --bump=*)
+      bump_part="${1#--bump=}"
+      [[ "$bump_part" =~ ^(patch|minor|major)$ ]] || die "--bump expects patch, minor or major"
+      ;;
     --dry-run) dry_run=1 ;;
     --nightly) nightly=true ;;
     --notes-file)
@@ -76,7 +147,15 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+if [ -n "$bump_part" ] && [ "$dry_run" = 1 ]; then
+  die "--bump cannot be combined with --dry-run"
+fi
+
 cd "$(git rev-parse --show-toplevel)"
+
+if [ -n "$notes_file" ] && [ ! -f "$notes_file" ]; then
+  die "notes file not found: $notes_file"
+fi
 
 for cmd in git gh jq openssl curl make; do
   command -v "$cmd" >/dev/null 2>&1 || die "missing command: $cmd"
@@ -84,31 +163,15 @@ done
 
 version=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -n 1)
 [ -n "$version" ] || die "could not read <version> from appinfo/info.xml"
-tag="v$version"
 tarball="build/${app_id}_nextcloud.tar.gz"
 sig_file="${tarball}.sig.b64"
 
-if [ -n "$notes_file" ] && [ ! -f "$notes_file" ]; then
-  die "notes file not found: $notes_file"
-fi
-
-if [ -z "$notes_file" ] && [ -f "build/release-notes-$version.md" ]; then
-  notes_file="build/release-notes-$version.md"
-fi
-
-echo "==> Checking repository for $app_id $version ($tag)"
+echo "==> Checking repository"
 [ "$(git branch --show-current)" = "master" ] || die "must be on master"
 git fetch --quiet origin master
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "uncommitted changes in tracked files"
 head=$(git rev-parse HEAD)
 [ "$head" = "$(git rev-parse origin/master)" ] || die "HEAD is not pushed to origin/master"
-if git rev-parse -q --verify "refs/tags/$tag" >/dev/null 2>&1 \
-  || [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
-  die "tag $tag already exists"
-fi
-if gh release view "$tag" >/dev/null 2>&1; then
-  die "GitHub release $tag already exists"
-fi
 if [ ! -f "$cert_dir/${app_id}.key" ] || [ ! -f "$cert_dir/${app_id}.crt" ]; then
   die "missing signing key/certificate in $cert_dir"
 fi
@@ -116,14 +179,40 @@ if [ "$dry_run" = 0 ] && [ -z "${APPSTORE_TOKEN:-}" ]; then
   die "APPSTORE_TOKEN is not set (create one at https://apps.nextcloud.com/account/token)"
 fi
 
-echo "==> Checking CI for ${head:0:7}"
-ci_json=$(gh run list --workflow "$ci_workflow" --event push --branch master \
-  --commit "$head" --limit 1 --json status,conclusion)
-ci_status=$(jq -r '.[0].status // empty' <<<"$ci_json")
-ci_conclusion=$(jq -r '.[0].conclusion // empty' <<<"$ci_json")
-if [ "$ci_status" != "completed" ] || [ "$ci_conclusion" != "success" ]; then
-  die "CI is not green for ${head:0:7} (status=${ci_status:-none}, conclusion=${ci_conclusion:-none})"
+if [ -n "$bump_part" ]; then
+  new_version=$(bump_version "$version" "$bump_part")
+  check_unused_tag "v$new_version"
+  echo "==> Current version:  $version"
+  echo "    Proposed version: $new_version ($bump_part bump)"
+  printf "Bump appinfo/info.xml to %s, commit and push to master? [y/N] " "$new_version"
+  read -r answer || answer=""
+  case "$answer" in
+    y|Y|yes|YES) ;;
+    *) echo "Aborted."; exit 1 ;;
+  esac
+
+  sed -i "0,/<version>[^<]*<\/version>/s//<version>$new_version<\/version>/" appinfo/info.xml
+  grep -q "<version>$new_version</version>" appinfo/info.xml \
+    || die "failed to update appinfo/info.xml to $new_version"
+
+  git add appinfo/info.xml
+  git commit -m "Release $new_version"
+  git push origin master || die "failed to push the release commit"
+  version=$new_version
+  head=$(git rev-parse HEAD)
+  echo "    Committed and pushed ${head:0:7} (Release $version)"
 fi
+
+tag="v$version"
+echo "==> Checking repository for $app_id $version ($tag)"
+if [ -z "$bump_part" ]; then
+  check_unused_tag "$tag"
+fi
+if [ -z "$notes_file" ] && [ -f "build/release-notes-$version.md" ]; then
+  notes_file="build/release-notes-$version.md"
+fi
+
+wait_for_ci "$head"
 
 echo "==> Finding or starting the GitHub rs-fallback build for ${head:0:7}"
 run_json=$(gh run list --workflow "$build_workflow" --event push --branch master \
