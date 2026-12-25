@@ -184,6 +184,9 @@ if [ -z "${APPSTORE_TOKEN:-}" ] && [ -f "$token_file" ]; then
   APPSTORE_TOKEN=$(awk 'NF { print $1; exit }' "$token_file")
 fi
 if [ "$dry_run" = 0 ] && [ -z "${APPSTORE_TOKEN:-}" ]; then
+  if [ -f "$token_file" ]; then
+    die "token file $token_file is empty"
+  fi
   die "APPSTORE_TOKEN is not set and $token_file does not exist (create one at https://apps.nextcloud.com/account/token)"
 fi
 
