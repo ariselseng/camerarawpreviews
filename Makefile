@@ -125,9 +125,17 @@ source:
 # Build the bundled rs-fallback binary for one architecture only when sources
 # are newer than the binary. Every file under rs-fallback/ is a dependency, so
 # any Rust change triggers a rebuild.
+#
+# The build compiles LibRaw and friends; a foreign architecture runs that under
+# QEMU and can peg a core for a long time. Run it at low CPU and I/O priority so
+# the rest of the machine stays responsive. ionice is optional (Linux only) and
+# skipped when unavailable. Override rs_fallback_nice to change (0 disables).
+rs_fallback_nice ?= 15
+rs_fallback_ionice := $(shell command -v ionice >/dev/null 2>&1 && echo ionice -c 2 -n 7)
+rs_fallback_nice_cmd := $(if $(filter 0,$(rs_fallback_nice)),,nice -n $(rs_fallback_nice))
 rs_fallback_sources := $(shell find rs-fallback -type f -not -path 'rs-fallback/target/*')
 bin/rs-fallback-linux-%: $(rs_fallback_sources)
-	bash rs-fallback/build.sh $*
+	$(rs_fallback_nice_cmd) $(rs_fallback_ionice) bash rs-fallback/build.sh $*
 
 # Architectures that `make appstore` requires. Set it to ship both:
 #   make appstore rs_fallback_archs="x86_64 aarch64"
