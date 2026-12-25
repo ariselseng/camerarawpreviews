@@ -76,10 +76,11 @@ bumps), asks for confirmation, bumps `appinfo/info.xml`, commits and pushes it,
 waits for CI, and continues with the release.
 
 The script checks that `master` is pushed and CI is green, builds both
-architectures on GitHub Actions, downloads the binaries, builds and signs the
-package locally with `~/.nextcloud/certificates`, creates the `v<version>` tag
-and GitHub release with the package and signature, and uploads the release to
-the Nextcloud App Store. Use `--dry-run` to stop after building and signing,
+architectures on GitHub Actions, downloads the binaries, runs the full test
+suite (`make tests`), builds and signs the package locally with
+`~/.nextcloud/certificates`, creates the `v<version>` tag and GitHub release
+with the package and signature, and uploads the release to the Nextcloud App
+Store. Use `--dry-run` to stop after tests, building and signing,
 `--nightly` for pre-releases, and `--notes-file FILE` for release notes
 (defaults to `build/release-notes-<version>.md` if it exists).
 

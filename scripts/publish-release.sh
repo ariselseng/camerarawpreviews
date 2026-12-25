@@ -28,18 +28,20 @@ Publishes the version in appinfo/info.xml from master:
   1. checks that master is clean, pushed and has green CI
   2. builds rs-fallback for x86_64 and aarch64 on GitHub Actions and downloads
      the resulting binaries
-  3. builds and signs the app package locally (~/.nextcloud/certificates)
-  4. creates the annotated tag v<version> and the GitHub release with the
+  3. runs the full test suite (`make tests`)
+  4. builds and signs the app package locally (~/.nextcloud/certificates)
+  5. creates the annotated tag v<version> and the GitHub release with the
      package and its signature
-  5. publishes the GitHub release asset to the Nextcloud App Store
+  6. publishes the GitHub release asset to the Nextcloud App Store
 
 Options:
   --bump [PART]        Propose the next version (PART is patch, minor or major;
                        default patch), ask for confirmation, bump
                        appinfo/info.xml, commit and push it, wait for CI, then
                        continue with the release
-  --dry-run            Stop after building and signing the package locally;
-                       do not create tag, GitHub release or App Store release
+  --dry-run            Stop after running tests, building and signing the
+                       package locally; do not create tag, GitHub release or
+                       App Store release
   --nightly            Mark the GitHub release as pre-release and the App
                        Store release as nightly
   --notes-file FILE    GitHub release notes (default: build/release-notes-<version>.md
@@ -279,6 +281,9 @@ if [ ! -f vendor/autoload.php ]; then
   echo "==> vendor/ is missing; running make build"
   make build
 fi
+
+echo "==> Running the full test suite (make tests)"
+make tests
 
 echo "==> Building and signing the package locally"
 make appstore rs_fallback_archs="x86_64 aarch64"
