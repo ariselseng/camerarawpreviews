@@ -1,0 +1,85 @@
+name: Check pinned C dependencies
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-pinned-deps
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Compare build.rs pins with upstream releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check upstream releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          pinned() {
+            sed -n "s/^const $1: &str = \"\([^\"]*\)\";/\1/p" rs-fallback/build.rs
+          }
+
+          newer() { # newer <latest> <pinned>
+            [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | tail -n1)" = "$1" ]
+          }
+
+          : > /tmp/outdated.md
+          while read -r label const repo; do
+            pin=$(pinned "$const")
+            tag=$(gh api "repos/$repo/releases/latest" --jq '.tag_name')
+            new=${tag#v}
+            if newer "$new" "$pin"; then
+              printf -- '- **%s**: pinned `%s`, latest `%s` ([release](https://github.com/%s/releases/tag/%s))\n' \
+                "$label" "$pin" "$tag" "$repo" "$tag" >> /tmp/outdated.md
+            fi
+          done <<'EOF'
+          LibRaw LIBRAW_VERSION LibRaw/LibRaw
+          zlib ZLIB_VERSION madler/zlib
+          libjpeg-turbo LIBJPEG_VERSION libjpeg-turbo/libjpeg-turbo
+          EOF
+
+          title="Pinned C libraries have newer upstream releases"
+          existing=$(gh issue list --state open --limit 100 --json number,title \
+            | jq -r --arg t "$title" 'map(select(.title == $t)) | .[0].number // empty')
+
+          if [ -s /tmp/outdated.md ]; then
+            {
+              cat <<'HEADER'
+          These libraries are pinned in `rs-fallback/build.rs` and rebuilt from
+          checksum-verified source tarballs, so Dependabot does not see them.
+
+          Newer upstream releases are available:
+
+          HEADER
+              cat /tmp/outdated.md
+              cat <<'FOOTER'
+
+          Remember to update the version, URL and SHA-256 in
+          `rs-fallback/build.rs` and `THIRD_PARTY_NOTICES.md` (plus
+          `libjpeg_turbo_version` in `Makefile` for libjpeg-turbo), rebuild both
+          architectures, and verify that rendered previews stay byte-identical.
+          FOOTER
+            } > /tmp/issue.md
+
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file /tmp/issue.md
+            else
+              gh issue create --title "$title" --body-file /tmp/issue.md
+            fi
+          else
+            echo "All pinned libraries are up to date."
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "All pinned libraries are now up to date."
+            fi
+          fi
