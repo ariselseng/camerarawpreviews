@@ -146,7 +146,7 @@ rs-fallback: bin/rs-fallback-linux-x86_64 bin/rs-fallback-linux-aarch64
 # releases verify the versions in the binary explicitly.
 libraw_version ?= 0.22.3
 libjpeg_turbo_version ?= 3.2.2
-zlib_version ?= 1.3
+zlib_version ?= 1.4
 
 .PHONY: verify-libraw
 verify-libraw: $(rs_fallback_bins)

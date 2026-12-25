@@ -45,10 +45,10 @@ authoritative record of the version that was built.
 
 ## zlib — Zlib licence (statically linked)
 
-- zlib 1.3 is built by `rs-fallback/build.rs` and statically linked into the
+- zlib 1.4 is built by `rs-fallback/build.rs` and statically linked into the
   `rs-fallback` binary.
-- Source: https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz
-  SHA-256: `ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e`
+- Source: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
+  SHA-256: `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584`
 - Licence text: `LICENSES/Zlib.txt`.
 
 ## libjpeg-turbo — IJG, BSD-3-Clause and Zlib (statically linked)

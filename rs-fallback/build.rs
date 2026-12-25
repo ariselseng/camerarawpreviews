@@ -6,9 +6,9 @@ const LIBRAW_VERSION: &str = "0.22.3";
 const LIBRAW_URL: &str = "https://www.libraw.org/data/LibRaw-0.22.3.tar.gz";
 const LIBRAW_SHA256: &str = "789f3c33466210a1a0907f747a97c715d21bbf4af712f257fcbbd90111b227e4";
 
-const ZLIB_VERSION: &str = "1.3";
-const ZLIB_URL: &str = "https://github.com/madler/zlib/releases/download/v1.3/zlib-1.3.tar.gz";
-const ZLIB_SHA256: &str = "ff0ba4c292013dbc27530b3a81e1f9a813cd39de01ca5e0f8bf355702efa593e";
+const ZLIB_VERSION: &str = "1.4";
+const ZLIB_URL: &str = "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz";
+const ZLIB_SHA256: &str = "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584";
 
 const LIBJPEG_VERSION: &str = "3.2.2";
 const LIBJPEG_URL: &str = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz";
