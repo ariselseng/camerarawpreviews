@@ -56,6 +56,26 @@ and libjpeg-turbo tarballs before building them. The build tools needed inside
 the build container (or on a host building directly) are `curl`, `tar`,
 `sha256sum`, `sh`, `make`, `g++`, `pkg-config`, `cmake`, and `nasm` on x86_64.
 
+## Releasing
+
+Binaries are built on GitHub (`rs-fallback build`). To publish a release locally:
+
+1. Bump `<version>` in `appinfo/info.xml`, commit and push to `master`.
+2. Wait for CI, then run:
+
+```shell
+$ export APPSTORE_TOKEN=...  # https://apps.nextcloud.com/account/token
+$ scripts/publish-release.sh
+```
+
+The script checks that `master` is pushed and CI is green, builds both
+architectures on GitHub Actions, downloads the binaries, builds and signs the
+package locally with `~/.nextcloud/certificates`, creates the `v<version>` tag
+and GitHub release with the package and signature, and uploads the release to
+the Nextcloud App Store. Use `--dry-run` to stop after building and signing,
+`--nightly` for pre-releases, and `--notes-file FILE` for release notes
+(defaults to `build/release-notes-<version>.md` if it exists).
+
 ## Development
 
 Dependency and release checks:

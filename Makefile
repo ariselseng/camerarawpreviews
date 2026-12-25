@@ -171,7 +171,7 @@ appstore: $(rs_fallback_bins) verify-libraw
 	# in the release tarball. vendor/ is not in git but must ship with the app,
 	# so it is copied in explicitly afterwards.
 	# Copy git-tracked files + vendor/ + bin/ into the staging directory.
-	git ls-files | grep -v '^rs-fallback/' | grep -v '^\.' | tar -c --files-from=- | tar -x -C $(appstore_build_directory)/$(app_name)
+	git ls-files | grep -Ev '^(rs-fallback|scripts)/' | grep -v '^\.' | tar -c --files-from=- | tar -x -C $(appstore_build_directory)/$(app_name)
 	cp -r $(vendor_directory) $(appstore_build_directory)/$(app_name)/vendor
 	cp bin/rs-fallback-linux-* $(appstore_build_directory)/$(app_name)/bin/
 
