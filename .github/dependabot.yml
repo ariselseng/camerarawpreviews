@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/rs-fallback"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     open-pull-requests-limit: 10
   - package-ecosystem: "github-actions"
     directory: "/"
